@@ -13,7 +13,7 @@ export default async function Home() {
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-3xl flex-col items-center justify-center gap-8 p-6 text-center">
       <div className="space-y-3">
-        <h1 className="text-4xl font-semibold">AI Flashcards</h1>
+        <h1 className="text-4xl font-semibold">Edisco</h1>
         <p className="text-muted-foreground">
           Build, review, and retain knowledge with spaced repetition.
         </p>

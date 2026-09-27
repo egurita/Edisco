@@ -14,8 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "AI Flashcards",
-  description: "AI-augmented spaced repetition app",
+  title: "Edisco",
+  description: "Spaced repetition flashcards",
 };
 
 export default function RootLayout({

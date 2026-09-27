@@ -8,19 +8,19 @@ const accounts = [
   {
     email: "alex.study@example.com",
     name: "Alex",
-    password: "local-pass-1",
+    password: "replace-me-1",
     note: "deck with review history",
   },
   {
     email: "sam.study@example.com",
     name: "Sam",
-    password: "local-pass-2",
+    password: "replace-me-2",
     note: "25 new cards",
   },
   {
     email: "jordan.study@example.com",
     name: "Jordan",
-    password: "local-pass-3",
+    password: "replace-me-3",
     note: "no decks",
   },
 ] as const;
@@ -148,9 +148,9 @@ async function main() {
   await seedAlex(alex.id);
   await seedSam(sam.id);
 
-  console.log("Local test accounts (seeding resets these passwords):");
+  console.log("Seeded local test accounts. Set a real password in prisma/seed.ts before using them.");
   for (const account of accounts) {
-    console.log(`  ${account.email}  ${account.password}  ${account.note}`);
+    console.log(`  ${account.email}  ${account.note}`);
   }
 }
 
