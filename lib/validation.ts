@@ -2,38 +2,17 @@ import { CardType } from "@prisma/client";
 import { z } from "zod";
 
 export const deckSchema = z.object({
-  name: z.string().min(1).max(120),
-  description: z.string().max(500).optional().or(z.literal("")),
+  name: z.string().trim().min(1, "Enter a name.").max(120, "Name is too long."),
+  description: z.string().trim().max(500, "Description is too long.").optional().or(z.literal("")),
 });
 
 export const cardSchema = z.object({
   type: z.nativeEnum(CardType),
-  front: z.string().min(1).max(5000),
-  back: z.string().min(1).max(5000),
-  notes: z.string().max(5000).optional().or(z.literal("")),
+  front: z.string().trim().min(1, "Enter the front of the card.").max(5000),
+  back: z.string().trim().min(1, "Enter the back of the card.").max(5000),
+  notes: z.string().trim().max(5000).optional().or(z.literal("")),
 });
 
-export const aiGenerateSchema = z.object({
-  input: z.string().min(20).max(12000),
-  cardCount: z.number().int().min(1).max(40),
-  difficulty: z.enum(["easy", "medium", "hard"]),
-});
-
-export const aiCardsResponseSchema = z.object({
-  cards: z
-    .array(
-      z.object({
-        front: z.string().min(1).max(5000),
-        back: z.string().min(1).max(5000),
-        type: z.nativeEnum(CardType),
-      }),
-    )
-    .min(1)
-    .max(40),
-});
-
-export const aiCardActionSchema = z.object({
-  action: z.enum(["rephrase", "explain"]),
-  front: z.string().min(1).max(5000),
-  back: z.string().min(1).max(5000),
-});
+export function firstIssue(error: z.ZodError): string {
+  return error.issues[0]?.message ?? "Check the form and try again.";
+}

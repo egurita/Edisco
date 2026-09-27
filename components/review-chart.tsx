@@ -13,7 +13,7 @@ export function ReviewChart({ data }: { data: ReviewChartDatum[] }) {
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data}>
           <CartesianGrid strokeDasharray="3 3" />
-          <XAxis dataKey="day" />
+          <XAxis dataKey="day" minTickGap={28} />
           <YAxis />
           <Tooltip />
           <Bar dataKey="count" fill="currentColor" radius={[6, 6, 0, 0]} />

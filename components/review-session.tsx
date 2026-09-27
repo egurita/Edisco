@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { reviewCardAction } from "@/app/actions";
 import { ClozeText } from "@/components/cloze-text";
+import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -31,9 +32,12 @@ const ratingByShortcut: Record<string, ReviewRating> = {
 };
 
 export function ReviewSession({ deckName, cards }: ReviewSessionProps) {
+  const [queue] = useState(cards);
   const [index, setIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
-  const [isPending, startTransition] = useTransition();
+  const [isPending, setIsPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const pendingRef = useRef(false);
   const [rated, setRated] = useState<Record<ReviewRating, number>>({
     AGAIN: 0,
     HARD: 0,
@@ -41,31 +45,43 @@ export function ReviewSession({ deckName, cards }: ReviewSessionProps) {
     EASY: 0,
   });
 
-  const current = cards[index];
+  const current = queue[index];
   const progress = useMemo(
-    () => (cards.length === 0 ? 100 : Math.round((index / cards.length) * 100)),
-    [cards.length, index],
+    () => (queue.length === 0 ? 100 : Math.round((index / queue.length) * 100)),
+    [queue.length, index],
   );
 
   const handleRate = useCallback(async (rating: ReviewRating) => {
-    if (!current) {
+    if (!current || pendingRef.current) {
       return;
     }
 
-    startTransition(async () => {
-      await reviewCardAction({
+    pendingRef.current = true;
+    setIsPending(true);
+    setError(null);
+
+    try {
+      const result = await reviewCardAction({
         cardId: current.id,
         rating,
       });
-    });
 
-    setRated((value) => ({
-      ...value,
-      [rating]: value[rating] + 1,
-    }));
-    setIsFlipped(false);
-    setIndex((value) => value + 1);
-  }, [current, startTransition]);
+      if (result.error) {
+        setError(result.error);
+        return;
+      }
+
+      setRated((value) => ({
+        ...value,
+        [rating]: value[rating] + 1,
+      }));
+      setIsFlipped(false);
+      setIndex((value) => value + 1);
+    } finally {
+      pendingRef.current = false;
+      setIsPending(false);
+    }
+  }, [current]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -115,7 +131,7 @@ export function ReviewSession({ deckName, cards }: ReviewSessionProps) {
     <div className="space-y-4">
       <div className="space-y-2">
         <p className="text-sm text-muted-foreground">
-          {index + 1} / {cards.length}
+          {index + 1} / {queue.length}
         </p>
         <Progress value={progress} />
       </div>
@@ -137,17 +153,21 @@ export function ReviewSession({ deckName, cards }: ReviewSessionProps) {
         </CardContent>
       </Card>
 
-      <div className="flex flex-wrap gap-2">
+      {error ? <Alert variant="destructive">{error}</Alert> : null}
+
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         <Button
           type="button"
           variant="outline"
+          className="col-span-2 min-h-11 sm:col-auto"
           onClick={() => setIsFlipped((value) => !value)}
         >
-          {isFlipped ? "Hide answer (space)" : "Reveal answer (space)"}
+          {isFlipped ? "Hide answer" : "Reveal answer"}
         </Button>
         <Button
           type="button"
           variant="destructive"
+          className="min-h-11"
           disabled={!isFlipped || isPending}
           onClick={() => handleRate("AGAIN")}
         >
@@ -156,6 +176,7 @@ export function ReviewSession({ deckName, cards }: ReviewSessionProps) {
         <Button
           type="button"
           variant="secondary"
+          className="min-h-11"
           disabled={!isFlipped || isPending}
           onClick={() => handleRate("HARD")}
         >
@@ -163,6 +184,7 @@ export function ReviewSession({ deckName, cards }: ReviewSessionProps) {
         </Button>
         <Button
           type="button"
+          className="min-h-11"
           disabled={!isFlipped || isPending}
           onClick={() => handleRate("GOOD")}
         >
@@ -171,6 +193,7 @@ export function ReviewSession({ deckName, cards }: ReviewSessionProps) {
         <Button
           type="button"
           variant="outline"
+          className="min-h-11"
           disabled={!isFlipped || isPending}
           onClick={() => handleRate("EASY")}
         >

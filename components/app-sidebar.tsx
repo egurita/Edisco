@@ -1,45 +1,51 @@
+"use client";
+
 import Link from "next/link";
-import { LayoutDashboard, Sparkles, Timer, BarChart3 } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { BarChart3, LayoutDashboard, Timer } from "lucide-react";
 
-import { prisma } from "@/lib/prisma";
-import { requireUser } from "@/lib/server-utils";
-
-type AppSidebarProps = {
-  activePath?: string;
+type DeckLink = {
+  id: string;
+  name: string;
 };
 
-export async function AppSidebar({ activePath }: AppSidebarProps) {
-  const user = await requireUser();
-  const decks = await prisma.deck.findMany({
-    where: { userId: user.id },
-    orderBy: { updatedAt: "desc" },
-    select: { id: true, name: true },
-  });
+type AppSidebarProps = {
+  email: string;
+  decks: DeckLink[];
+  onNavigate?: () => void;
+};
 
-  const links = [
-    { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { href: "/generate", label: "Generate", icon: Sparkles },
-    { href: "/review", label: "Review", icon: Timer },
-    { href: "/stats", label: "Stats", icon: BarChart3 },
-  ];
+const links = [
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/review", label: "Review", icon: Timer },
+  { href: "/stats", label: "Stats", icon: BarChart3 },
+];
+
+function isActive(pathname: string, href: string) {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export function AppSidebar({ email, decks, onNavigate }: AppSidebarProps) {
+  const pathname = usePathname();
 
   return (
-    <aside className="w-72 border-r bg-card/40 p-4">
-      <div className="mb-4">
+    <div>
+      <div className="mb-4 pr-8">
         <p className="text-xs text-muted-foreground">Signed in as</p>
-        <p className="truncate font-medium">{user.email}</p>
+        <p className="truncate font-medium">{email}</p>
       </div>
 
       <nav className="space-y-1">
         {links.map((link) => {
           const Icon = link.icon;
-          const isActive = activePath?.startsWith(link.href);
+          const active = isActive(pathname, link.href);
           return (
             <Link
               key={link.href}
               href={link.href}
-              className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm ${
-                isActive ? "bg-primary text-primary-foreground" : "hover:bg-muted"
+              onClick={onNavigate}
+              className={`flex min-h-11 items-center gap-2 rounded-md px-3 py-2 text-sm md:min-h-0 ${
+                active ? "bg-primary text-primary-foreground" : "hover:bg-muted"
               }`}
             >
               <Icon className="size-4" />
@@ -50,25 +56,30 @@ export async function AppSidebar({ activePath }: AppSidebarProps) {
       </nav>
 
       <div className="mt-6">
-        <p className="mb-2 text-xs uppercase tracking-wide text-muted-foreground">
-          Decks
-        </p>
+        <p className="mb-2 text-xs uppercase tracking-wide text-muted-foreground">Decks</p>
         <div className="space-y-1">
           {decks.length === 0 ? (
             <p className="text-sm text-muted-foreground">No decks yet.</p>
           ) : (
-            decks.map((deck) => (
-              <Link
-                key={deck.id}
-                href={`/decks/${deck.id}`}
-                className="block truncate rounded-md px-3 py-2 text-sm hover:bg-muted"
-              >
-                {deck.name}
-              </Link>
-            ))
+            decks.map((deck) => {
+              const href = `/decks/${deck.id}`;
+              const active = isActive(pathname, href);
+              return (
+                <Link
+                  key={deck.id}
+                  href={href}
+                  onClick={onNavigate}
+                  className={`block min-h-11 truncate rounded-md px-3 py-2 text-sm md:min-h-0 ${
+                    active ? "bg-primary text-primary-foreground" : "hover:bg-muted"
+                  }`}
+                >
+                  {deck.name}
+                </Link>
+              );
+            })
           )}
         </div>
       </div>
-    </aside>
+    </div>
   );
 }

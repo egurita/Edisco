@@ -1,17 +1,14 @@
 import Link from "next/link";
 import { startOfDay, subDays } from "date-fns";
-import { Plus } from "lucide-react";
 
-import { createDeckAction, deleteDeckAction, renameDeckAction } from "@/app/actions";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { CreateDeckForm, DeleteDeckButton, RenameDeckForm } from "@/components/deck-forms";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/server-utils";
-import { computeStreak } from "@/lib/stats";
+import { computeRetention, computeStreak } from "@/lib/stats";
 
 export default async function DashboardPage() {
   const user = await requireUser();
@@ -19,8 +16,9 @@ export default async function DashboardPage() {
   const today = startOfDay(now);
   const sevenDaysAgo = subDays(today, 6);
   const thirtyDaysAgo = subDays(today, 29);
+  const streakStart = subDays(today, 364);
 
-  const [decks, dueToday, reviewed7d, reviewed30d, retention, reviewDays] = await Promise.all([
+  const [decks, dueToday, activity] = await Promise.all([
     prisma.deck.findMany({
       where: { userId: user.id },
       orderBy: { updatedAt: "desc" },
@@ -34,47 +32,21 @@ export default async function DashboardPage() {
         dueAt: { lte: now },
       },
     }),
-    prisma.reviewLog.count({
-      where: {
-        card: { deck: { userId: user.id } },
-        reviewedAt: { gte: sevenDaysAgo },
-      },
-    }),
-    prisma.reviewLog.count({
-      where: {
-        card: { deck: { userId: user.id } },
-        reviewedAt: { gte: thirtyDaysAgo },
-      },
-    }),
-    prisma.reviewLog.aggregate({
-      where: {
-        card: { deck: { userId: user.id } },
-      },
-      _avg: { newIntervalDays: true, prevIntervalDays: true },
-    }),
     prisma.reviewLog.findMany({
       where: {
         card: { deck: { userId: user.id } },
+        reviewedAt: { gte: streakStart },
       },
-      select: { reviewedAt: true },
-      orderBy: { reviewedAt: "desc" },
-      take: 120,
+      select: { reviewedAt: true, rating: true },
     }),
   ]);
 
-  const retentionPercent =
-    retention._avg.newIntervalDays && retention._avg.prevIntervalDays
-      ? Math.min(
-          100,
-          Math.round(
-            (retention._avg.newIntervalDays /
-              Math.max(retention._avg.prevIntervalDays, 1)) *
-              100,
-          ),
-        )
-      : 0;
-
-  const streak = computeStreak(reviewDays.map((entry) => entry.reviewedAt));
+  const reviewed7d = activity.filter((entry) => entry.reviewedAt >= sevenDaysAgo).length;
+  const reviewed30d = activity.filter((entry) => entry.reviewedAt >= thirtyDaysAgo).length;
+  const retentionPercent = computeRetention(
+    activity.filter((entry) => entry.reviewedAt >= thirtyDaysAgo).map((entry) => entry.rating),
+  );
+  const streak = computeStreak(activity.map((entry) => entry.reviewedAt));
 
   return (
     <div className="space-y-6">
@@ -83,12 +55,12 @@ export default async function DashboardPage() {
         <p className="text-muted-foreground">Welcome back, {user.name ?? user.email}.</p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
         <MetricCard label="Due today" value={String(dueToday)} />
         <MetricCard label="Current streak" value={`${streak} day${streak === 1 ? "" : "s"}`} />
         <MetricCard label="Cards reviewed (7d)" value={String(reviewed7d)} />
         <MetricCard label="Cards reviewed (30d)" value={String(reviewed30d)} />
-        <MetricCard label="Retention %" value={`${retentionPercent}%`} />
+        <MetricCard label="Retention (30d)" value={`${retentionPercent}%`} />
       </div>
 
       <Card>
@@ -97,20 +69,7 @@ export default async function DashboardPage() {
           <CardDescription>Add a new deck to start learning.</CardDescription>
         </CardHeader>
         <CardContent>
-          <form action={createDeckAction} className="grid gap-3 md:grid-cols-[1fr_2fr_auto]">
-            <div>
-              <Label htmlFor="name">Name</Label>
-              <Input id="name" name="name" required maxLength={120} />
-            </div>
-            <div>
-              <Label htmlFor="description">Description</Label>
-              <Input id="description" name="description" maxLength={500} />
-            </div>
-            <Button className="mt-6" type="submit">
-              <Plus className="size-4" />
-              Add deck
-            </Button>
-          </form>
+          <CreateDeckForm />
         </CardContent>
       </Card>
 
@@ -132,47 +91,36 @@ export default async function DashboardPage() {
                       {deck._count.cards} cards
                     </p>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
                     <Link
                       href={`/decks/${deck.id}`}
-                      className={buttonVariants({ size: "sm", variant: "outline" })}
+                      className={buttonVariants({ variant: "outline", className: "min-h-11" })}
                     >
                       Open deck
                     </Link>
                     <Link
                       href={`/review/${deck.id}`}
-                      className={buttonVariants({ size: "sm" })}
+                      className={buttonVariants({ className: "min-h-11" })}
                     >
                       Review
                     </Link>
                   </div>
                 </div>
-                <form action={renameDeckAction} className="grid gap-2 md:grid-cols-[1fr_2fr_auto]">
-                  <input type="hidden" name="deckId" value={deck.id} />
-                  <Input name="name" defaultValue={deck.name} required />
-                  <Input name="description" defaultValue={deck.description ?? ""} />
-                  <Button type="submit" variant="outline">
-                    Save
-                  </Button>
-                </form>
-                <form action={deleteDeckAction}>
-                  <input type="hidden" name="deckId" value={deck.id} />
-                  <Button type="submit" variant="destructive">
-                    Delete deck
-                  </Button>
-                </form>
+                <RenameDeckForm
+                  deckId={deck.id}
+                  name={deck.name}
+                  description={deck.description ?? ""}
+                />
+                <DeleteDeckButton deckId={deck.id} deckName={deck.name} />
               </div>
             ))
           )}
           <Separator />
           <div className="flex flex-wrap gap-2">
-            <Link href="/review" className={cn(buttonVariants({ variant: "outline" }))}>
-              Global review queue
+            <Link href="/review" className={cn(buttonVariants({ variant: "outline", className: "min-h-11" }))}>
+              Review queue
             </Link>
-            <Link href="/generate" className={cn(buttonVariants({ variant: "outline" }))}>
-              Generate cards with AI
-            </Link>
-            <Link href="/stats" className={cn(buttonVariants({ variant: "outline" }))}>
+            <Link href="/stats" className={cn(buttonVariants({ variant: "outline", className: "min-h-11" }))}>
               Detailed stats
             </Link>
           </div>

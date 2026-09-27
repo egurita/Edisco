@@ -54,13 +54,13 @@ export default async function ReviewIndexPage() {
                   {deck.cards.length} due / {deck._count.cards} total
                 </CardDescription>
               </CardHeader>
-              <CardContent className="flex gap-2">
-                <Link href={`/review/${deck.id}`} className={buttonVariants()}>
+              <CardContent className="flex flex-col gap-2 sm:flex-row">
+                <Link href={`/review/${deck.id}`} className={buttonVariants({ className: "min-h-11" })}>
                   Start session
                 </Link>
                 <Link
                   href={`/decks/${deck.id}`}
-                  className={buttonVariants({ variant: "outline" })}
+                  className={buttonVariants({ variant: "outline", className: "min-h-11" })}
                 >
                   Open deck
                 </Link>

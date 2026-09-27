@@ -11,7 +11,6 @@ export const config = {
     "/dashboard/:path*",
     "/decks/:path*",
     "/review/:path*",
-    "/generate/:path*",
     "/stats/:path*",
   ],
 };

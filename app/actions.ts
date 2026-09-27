@@ -4,160 +4,229 @@ import { CardState, CardType, ReviewRating } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
+import type { ActionState } from "@/lib/action-state";
 import { prisma } from "@/lib/prisma";
 import { schedule } from "@/lib/srs";
 import { requireUser } from "@/lib/server-utils";
-import { cardSchema, deckSchema } from "@/lib/validation";
+import { cardSchema, deckSchema, firstIssue } from "@/lib/validation";
 
 const reviewPayloadSchema = z.object({
   cardId: z.string().min(1),
   rating: z.nativeEnum(ReviewRating),
 });
 
-export async function createDeckAction(formData: FormData) {
+export async function createDeckAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   const user = await requireUser();
-  const payload = deckSchema.parse({
+  const parsed = deckSchema.safeParse({
     name: formData.get("name"),
     description: formData.get("description"),
   });
+
+  if (!parsed.success) {
+    return { error: firstIssue(parsed.error) };
+  }
 
   await prisma.deck.create({
     data: {
       userId: user.id,
-      name: payload.name,
-      description: payload.description || null,
+      name: parsed.data.name,
+      description: parsed.data.description || null,
     },
   });
 
   revalidatePath("/dashboard");
+  return { error: null };
 }
 
-export async function renameDeckAction(formData: FormData) {
+export async function renameDeckAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   const user = await requireUser();
-  const deckId = z.string().min(1).parse(formData.get("deckId"));
-  const payload = deckSchema.parse({
+  const deckId = z.string().min(1).safeParse(formData.get("deckId"));
+  const parsed = deckSchema.safeParse({
     name: formData.get("name"),
     description: formData.get("description"),
   });
 
-  await prisma.deck.updateMany({
-    where: { id: deckId, userId: user.id },
+  if (!deckId.success || !parsed.success) {
+    return { error: parsed.success ? "Deck not found." : firstIssue(parsed.error) };
+  }
+
+  const result = await prisma.deck.updateMany({
+    where: { id: deckId.data, userId: user.id },
     data: {
-      name: payload.name,
-      description: payload.description || null,
+      name: parsed.data.name,
+      description: parsed.data.description || null,
     },
   });
 
+  if (result.count === 0) {
+    return { error: "Deck not found." };
+  }
+
   revalidatePath("/dashboard");
-  revalidatePath(`/decks/${deckId}`);
+  revalidatePath(`/decks/${deckId.data}`);
+  return { error: null };
 }
 
-export async function deleteDeckAction(formData: FormData) {
+export async function deleteDeckAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   const user = await requireUser();
-  const deckId = z.string().min(1).parse(formData.get("deckId"));
+  const deckId = z.string().min(1).safeParse(formData.get("deckId"));
 
-  await prisma.deck.deleteMany({
-    where: { id: deckId, userId: user.id },
+  if (!deckId.success) {
+    return { error: "Deck not found." };
+  }
+
+  const result = await prisma.deck.deleteMany({
+    where: { id: deckId.data, userId: user.id },
   });
 
+  if (result.count === 0) {
+    return { error: "Deck not found." };
+  }
+
   revalidatePath("/dashboard");
+  return { error: null };
 }
 
-export async function createCardAction(formData: FormData) {
+export async function createCardAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   const user = await requireUser();
-  const deckId = z.string().min(1).parse(formData.get("deckId"));
-  const payload = cardSchema.parse({
+  const deckId = z.string().min(1).safeParse(formData.get("deckId"));
+  const parsed = cardSchema.safeParse({
     type: formData.get("type") ?? CardType.BASIC,
     front: formData.get("front"),
     back: formData.get("back"),
     notes: formData.get("notes"),
   });
 
+  if (!deckId.success) {
+    return { error: "Deck not found." };
+  }
+
+  if (!parsed.success) {
+    return { error: firstIssue(parsed.error) };
+  }
+
   const deck = await prisma.deck.findFirst({
-    where: { id: deckId, userId: user.id },
+    where: { id: deckId.data, userId: user.id },
     select: { id: true },
   });
 
   if (!deck) {
-    throw new Error("Deck not found");
+    return { error: "Deck not found." };
   }
 
   await prisma.card.create({
     data: {
-      deckId,
-      type: payload.type,
-      front: payload.front,
-      back: payload.back,
-      notes: payload.notes || null,
+      deckId: deckId.data,
+      type: parsed.data.type,
+      front: parsed.data.front,
+      back: parsed.data.back,
+      notes: parsed.data.notes || null,
       state: CardState.NEW,
       dueAt: new Date(),
     },
   });
 
-  revalidatePath(`/decks/${deckId}`);
+  revalidatePath(`/decks/${deckId.data}`);
   revalidatePath("/dashboard");
+  return { error: null };
 }
 
-export async function updateCardAction(formData: FormData) {
+export async function updateCardAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   const user = await requireUser();
-  const cardId = z.string().min(1).parse(formData.get("cardId"));
-  const payload = cardSchema.parse({
+  const cardId = z.string().min(1).safeParse(formData.get("cardId"));
+  const parsed = cardSchema.safeParse({
     type: formData.get("type"),
     front: formData.get("front"),
     back: formData.get("back"),
     notes: formData.get("notes"),
   });
 
+  if (!cardId.success) {
+    return { error: "Card not found." };
+  }
+
+  if (!parsed.success) {
+    return { error: firstIssue(parsed.error) };
+  }
+
   const card = await prisma.card.findFirst({
-    where: { id: cardId, deck: { userId: user.id } },
+    where: { id: cardId.data, deck: { userId: user.id } },
     select: { deckId: true },
   });
 
   if (!card) {
-    throw new Error("Card not found");
+    return { error: "Card not found." };
   }
 
   await prisma.card.update({
-    where: { id: cardId },
+    where: { id: cardId.data },
     data: {
-      type: payload.type,
-      front: payload.front,
-      back: payload.back,
-      notes: payload.notes || null,
+      type: parsed.data.type,
+      front: parsed.data.front,
+      back: parsed.data.back,
+      notes: parsed.data.notes || null,
     },
   });
 
   revalidatePath(`/decks/${card.deckId}`);
+  return { error: null };
 }
 
-export async function deleteCardAction(formData: FormData) {
+export async function deleteCardAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   const user = await requireUser();
-  const cardId = z.string().min(1).parse(formData.get("cardId"));
+  const cardId = z.string().min(1).safeParse(formData.get("cardId"));
+
+  if (!cardId.success) {
+    return { error: "Card not found." };
+  }
 
   const card = await prisma.card.findFirst({
-    where: { id: cardId, deck: { userId: user.id } },
+    where: { id: cardId.data, deck: { userId: user.id } },
     select: { deckId: true },
   });
 
   if (!card) {
-    throw new Error("Card not found");
+    return { error: "Card not found." };
   }
 
   await prisma.card.delete({
-    where: { id: cardId },
+    where: { id: cardId.data },
   });
 
   revalidatePath(`/decks/${card.deckId}`);
   revalidatePath("/dashboard");
+  return { error: null };
 }
 
-export async function reviewCardAction(payload: unknown) {
+export async function reviewCardAction(payload: unknown): Promise<ActionState> {
   const user = await requireUser();
-  const parsed = reviewPayloadSchema.parse(payload);
+  const parsed = reviewPayloadSchema.safeParse(payload);
+
+  if (!parsed.success) {
+    return { error: firstIssue(parsed.error) };
+  }
 
   const card = await prisma.card.findFirst({
     where: {
-      id: parsed.cardId,
+      id: parsed.data.cardId,
       deck: { userId: user.id },
     },
     select: {
@@ -174,7 +243,7 @@ export async function reviewCardAction(payload: unknown) {
   });
 
   if (!card) {
-    throw new Error("Card not found");
+    return { error: "Card not found." };
   }
 
   const next = schedule(
@@ -187,7 +256,7 @@ export async function reviewCardAction(payload: unknown) {
       lapses: card.lapses,
       lastReviewedAt: card.lastReviewedAt,
     },
-    parsed.rating,
+    parsed.data.rating,
   );
 
   await prisma.$transaction([
@@ -206,53 +275,14 @@ export async function reviewCardAction(payload: unknown) {
     prisma.reviewLog.create({
       data: {
         cardId: card.id,
-        rating: parsed.rating,
+        rating: parsed.data.rating,
         prevIntervalDays: card.intervalDays,
         newIntervalDays: next.intervalDays,
       },
     }),
   ]);
 
-  revalidatePath(`/review/${card.deckId}`);
   revalidatePath("/dashboard");
-}
-
-const generatedCardSchema = z.object({
-  front: z.string().min(1).max(5000),
-  back: z.string().min(1).max(5000),
-  type: z.nativeEnum(CardType),
-  notes: z.string().max(5000).optional(),
-});
-
-export async function saveGeneratedCardsAction(input: {
-  deckId: string;
-  cards: Array<z.infer<typeof generatedCardSchema>>;
-}) {
-  const user = await requireUser();
-  const deckId = z.string().min(1).parse(input.deckId);
-  const cards = z.array(generatedCardSchema).min(1).parse(input.cards);
-
-  const deck = await prisma.deck.findFirst({
-    where: { id: deckId, userId: user.id },
-    select: { id: true },
-  });
-
-  if (!deck) {
-    throw new Error("Deck not found");
-  }
-
-  await prisma.card.createMany({
-    data: cards.map((card) => ({
-      deckId,
-      type: card.type,
-      front: card.front,
-      back: card.back,
-      notes: card.notes ?? null,
-      state: CardState.NEW,
-      dueAt: new Date(),
-    })),
-  });
-
-  revalidatePath(`/decks/${deckId}`);
-  revalidatePath("/dashboard");
+  revalidatePath("/stats");
+  return { error: null };
 }

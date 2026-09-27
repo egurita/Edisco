@@ -1,13 +1,10 @@
 import Link from "next/link";
-import { CardType } from "@prisma/client";
 import { notFound } from "next/navigation";
 
-import { createCardAction, deleteCardAction, updateCardAction } from "@/app/actions";
+import { CreateCardForm, DeleteCardButton, EditCardForm } from "@/components/card-forms";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/server-utils";
 
@@ -39,11 +36,11 @@ export default async function DeckPage({ params }: DeckPageProps) {
           <h1 className="text-2xl font-semibold">{deck.name}</h1>
           <p className="text-muted-foreground">{deck.description ?? "No description."}</p>
         </div>
-        <div className="flex gap-2">
-          <Link href="/dashboard" className={buttonVariants({ variant: "outline" })}>
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <Link href="/dashboard" className={buttonVariants({ variant: "outline", className: "min-h-11" })}>
             Back
           </Link>
-          <Link href={`/review/${deck.id}`} className={buttonVariants()}>
+          <Link href={`/review/${deck.id}`} className={buttonVariants({ className: "min-h-11" })}>
             Start review
           </Link>
         </div>
@@ -55,23 +52,7 @@ export default async function DeckPage({ params }: DeckPageProps) {
           <CardDescription>Create cards manually inside this deck.</CardDescription>
         </CardHeader>
         <CardContent>
-          <form action={createCardAction} className="space-y-3">
-            <input type="hidden" name="deckId" value={deck.id} />
-            <CardTypeSelect name="type" defaultValue={CardType.BASIC} />
-            <div className="space-y-1">
-              <Label htmlFor="front">Front</Label>
-              <Textarea id="front" name="front" required />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="back">Back</Label>
-              <Textarea id="back" name="back" required />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="notes">Notes</Label>
-              <Textarea id="notes" name="notes" />
-            </div>
-            <Button type="submit">Create card</Button>
-          </form>
+          <CreateCardForm deckId={deck.id} />
         </CardContent>
       </Card>
 
@@ -93,49 +74,19 @@ export default async function DeckPage({ params }: DeckPageProps) {
                 </div>
               </CardHeader>
               <CardContent className="space-y-2">
-                <form action={updateCardAction} className="space-y-2">
-                  <input type="hidden" name="cardId" value={card.id} />
-                  <CardTypeSelect name="type" defaultValue={card.type} />
-                  <Textarea name="front" defaultValue={card.front} required />
-                  <Textarea name="back" defaultValue={card.back} required />
-                  <Textarea name="notes" defaultValue={card.notes ?? ""} />
-                  <Button type="submit" variant="outline">
-                    Save changes
-                  </Button>
-                </form>
-                <form action={deleteCardAction}>
-                  <input type="hidden" name="cardId" value={card.id} />
-                  <Button type="submit" variant="destructive">
-                    Delete card
-                  </Button>
-                </form>
+                <EditCardForm
+                  cardId={card.id}
+                  type={card.type}
+                  front={card.front}
+                  back={card.back}
+                  notes={card.notes ?? ""}
+                />
+                <DeleteCardButton cardId={card.id} />
               </CardContent>
             </Card>
           ))
         )}
       </div>
-    </div>
-  );
-}
-
-function CardTypeSelect({
-  name,
-  defaultValue,
-}: {
-  name: string;
-  defaultValue: CardType;
-}) {
-  return (
-    <div className="space-y-1">
-      <Label>Type</Label>
-      <select
-        name={name}
-        defaultValue={defaultValue}
-        className="h-9 w-full rounded-md border bg-background px-3 text-sm"
-      >
-        <option value={CardType.BASIC}>BASIC</option>
-        <option value={CardType.CLOZE}>CLOZE</option>
-      </select>
     </div>
   );
 }

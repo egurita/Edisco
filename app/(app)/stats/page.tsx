@@ -5,19 +5,20 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/server-utils";
-import { computeStreak } from "@/lib/stats";
+import { computeRetention, computeStreak } from "@/lib/stats";
 
 export default async function StatsPage() {
   const user = await requireUser();
   const now = new Date();
   const start30 = subDays(startOfDay(now), 29);
   const start7 = subDays(startOfDay(now), 6);
+  const streakStart = subDays(startOfDay(now), 364);
 
   const [reviewLogs, deckStats, dueToday] = await Promise.all([
     prisma.reviewLog.findMany({
       where: {
         card: { deck: { userId: user.id } },
-        reviewedAt: { gte: start30 },
+        reviewedAt: { gte: streakStart },
       },
       select: {
         reviewedAt: true,
@@ -57,20 +58,15 @@ export default async function StatsPage() {
     const key = format(subDays(startOfDay(now), offset), "MM-dd");
     byDay.set(key, 0);
   }
-  for (const log of reviewLogs) {
+  const logs30 = reviewLogs.filter((log) => log.reviewedAt >= start30);
+  for (const log of logs30) {
     const key = format(log.reviewedAt, "MM-dd");
     byDay.set(key, (byDay.get(key) ?? 0) + 1);
   }
 
   const chartData = Array.from(byDay.entries()).map(([day, count]) => ({ day, count }));
   const streak = computeStreak(reviewLogs.map((log) => log.reviewedAt));
-  const hardAndAgain = reviewLogs.filter(
-    (log) => log.rating === "AGAIN" || log.rating === "HARD",
-  ).length;
-  const retention =
-    reviewLogs.length > 0
-      ? Math.round(((reviewLogs.length - hardAndAgain) / reviewLogs.length) * 100)
-      : 0;
+  const retention = computeRetention(logs30.map((log) => log.rating));
 
   return (
     <div className="space-y-6">
@@ -79,10 +75,10 @@ export default async function StatsPage() {
         <p className="text-muted-foreground">Track workload, streaks, and retention trends.</p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <StatCard label="Due today" value={String(dueToday)} />
         <StatCard label="Current streak" value={`${streak} day${streak === 1 ? "" : "s"}`} />
-        <StatCard label="Retention %" value={`${retention}%`} />
+        <StatCard label="Retention (30d)" value={`${retention}%`} />
       </div>
 
       <Card>

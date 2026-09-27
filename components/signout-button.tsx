@@ -10,10 +10,12 @@ export function SignOutButton() {
     <Button
       variant="outline"
       type="button"
+      className="min-h-11 px-3 md:min-h-8"
+      aria-label="Sign out"
       onClick={() => signOut({ callbackUrl: "/login" })}
     >
       <LogOut className="size-4" />
-      Sign out
+      <span className="hidden sm:inline">Sign out</span>
     </Button>
   );
 }

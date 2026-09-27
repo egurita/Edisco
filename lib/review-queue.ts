@@ -3,25 +3,34 @@ import { CardState } from "@prisma/client";
 type QueueCard = {
   id: string;
   state: CardState;
-  dueAt: Date | null;
-  front: string;
-  back: string;
-  type: "BASIC" | "CLOZE";
+  introducedAt: Date | null;
 };
 
-export function buildReviewQueue(cards: QueueCard[], newCardsLimit = 20): QueueCard[] {
-  let includedNew = 0;
+export function buildReviewQueue<T extends QueueCard>(
+  dueCards: T[],
+  introducedTodayCount: number,
+  newCardsLimit: number,
+): { queue: T[]; introduceIds: string[] } {
+  const limit = Number.isFinite(newCardsLimit) ? newCardsLimit : 20;
+  const slots = Math.max(0, limit - introducedTodayCount);
+  let taken = 0;
+  const queue: T[] = [];
+  const introduceIds: string[] = [];
 
-  return cards.filter((card) => {
-    if (card.state !== CardState.NEW) {
-      return true;
+  for (const card of dueCards) {
+    if (card.state !== CardState.NEW || card.introducedAt) {
+      queue.push(card);
+      continue;
     }
 
-    if (includedNew >= newCardsLimit) {
-      return false;
+    if (taken >= slots) {
+      continue;
     }
 
-    includedNew += 1;
-    return true;
-  });
+    taken += 1;
+    queue.push(card);
+    introduceIds.push(card.id);
+  }
+
+  return { queue, introduceIds };
 }

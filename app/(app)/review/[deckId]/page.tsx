@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { startOfDay } from "date-fns";
 import { notFound } from "next/navigation";
 
 import { ReviewSession } from "@/components/review-session";
@@ -16,30 +17,50 @@ export default async function ReviewDeckPage({ params }: ReviewDeckPageProps) {
   const { deckId } = await params;
   const newCardsLimit = Number(process.env.NEW_CARDS_DAILY_LIMIT ?? 20);
   const now = new Date();
+  const today = startOfDay(now);
 
   const deck = await prisma.deck.findFirst({
     where: { id: deckId, userId: user.id },
-    include: {
-      cards: {
-        where: { dueAt: { lte: now } },
-        orderBy: [{ dueAt: "asc" }, { createdAt: "asc" }],
-        select: {
-          id: true,
-          state: true,
-          dueAt: true,
-          front: true,
-          back: true,
-          type: true,
-        },
-      },
-    },
+    select: { id: true, name: true },
   });
 
   if (!deck) {
     notFound();
   }
 
-  const queue = buildReviewQueue(deck.cards, newCardsLimit).map((card) => ({
+  const [introducedToday, dueCards] = await Promise.all([
+    prisma.card.count({
+      where: {
+        deckId,
+        introducedAt: { gte: today },
+      },
+    }),
+    prisma.card.findMany({
+      where: { deckId, dueAt: { lte: now } },
+      orderBy: [{ dueAt: "asc" }, { createdAt: "asc" }],
+      select: {
+        id: true,
+        state: true,
+        dueAt: true,
+        introducedAt: true,
+        front: true,
+        back: true,
+        type: true,
+      },
+    }),
+  ]);
+
+  const { queue: selected, introduceIds } = buildReviewQueue(dueCards, introducedToday, newCardsLimit);
+
+  if (introduceIds.length > 0) {
+    await prisma.card.updateMany({
+      where: { id: { in: introduceIds }, introducedAt: null },
+      data: { introducedAt: now },
+    });
+  }
+
+  const introducedCount = introducedToday + introduceIds.length;
+  const queue = selected.map((card) => ({
     id: card.id,
     front: card.front,
     back: card.back,
@@ -48,15 +69,15 @@ export default async function ReviewDeckPage({ params }: ReviewDeckPageProps) {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold">Review: {deck.name}</h1>
           <p className="text-muted-foreground">
-            NEW cards limited to {newCardsLimit} per session.
+            Up to {newCardsLimit} new cards a day. {introducedCount} introduced today.
           </p>
         </div>
-        <Link href="/review" className={buttonVariants({ variant: "outline" })}>
-          Back to review queues
+        <Link href="/review" className={buttonVariants({ variant: "outline", className: "min-h-11 shrink-0" })}>
+          Back
         </Link>
       </div>
 
@@ -65,7 +86,7 @@ export default async function ReviewDeckPage({ params }: ReviewDeckPageProps) {
           No cards due in this deck right now.
         </div>
       ) : (
-        <ReviewSession deckName={deck.name} cards={queue} />
+        <ReviewSession key={deck.id} deckName={deck.name} cards={queue} />
       )}
     </div>
   );

@@ -24,6 +24,7 @@ export function LoginForm() {
       <CardContent className="space-y-4">
         {error ? <Alert variant="destructive">{error}</Alert> : null}
         <form
+          method="post"
           className="space-y-3"
           onSubmit={async (event) => {
             event.preventDefault();
@@ -61,14 +62,6 @@ export function LoginForm() {
             {isLoading ? "Signing in..." : "Sign in"}
           </Button>
         </form>
-        <Button
-          variant="outline"
-          className="w-full"
-          type="button"
-          onClick={() => signIn("google", { callbackUrl: "/dashboard" })}
-        >
-          Continue with Google
-        </Button>
       </CardContent>
     </Card>
   );

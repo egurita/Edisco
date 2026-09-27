@@ -18,18 +18,16 @@ export default async function Home() {
           Build, review, and retain knowledge with spaced repetition.
         </p>
       </div>
-      <div className="flex gap-3">
-        <Link href="/login" className={buttonVariants()}>
+      <div className="flex w-full max-w-sm flex-col gap-3 sm:w-auto sm:flex-row">
+        <Link href="/login" className={buttonVariants({ className: "min-h-11 w-full sm:w-auto" })}>
           Log in
         </Link>
-        <Link href="/register" className={buttonVariants({ variant: "outline" })}>
+        <Link
+          href="/register"
+          className={buttonVariants({ variant: "outline", className: "min-h-11 w-full sm:w-auto" })}
+        >
           Create account
         </Link>
-      </div>
-      <div className="max-w-lg rounded-lg border p-4 text-left text-sm text-muted-foreground">
-        <p className="font-medium text-foreground">Demo credentials after seeding:</p>
-        <p>Email: demo@example.com</p>
-        <p>Password: demo-password</p>
       </div>
     </main>
   );
