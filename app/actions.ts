@@ -1,7 +1,9 @@
 "use server";
 
 import { CardState, CardType, ReviewRating } from "@prisma/client";
+import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { z } from "zod";
 
 import type { ActionState } from "@/lib/action-state";
@@ -14,6 +16,20 @@ const reviewPayloadSchema = z.object({
   cardId: z.string().min(1),
   rating: z.nativeEnum(ReviewRating),
 });
+
+const deleteAccountSchema = z.object({
+  password: z.string().min(1, "Enter your password.").max(128),
+});
+
+const authCookieNames = [
+  "next-auth.session-token",
+  "__Secure-next-auth.session-token",
+  "next-auth.csrf-token",
+  "__Secure-next-auth.csrf-token",
+  "__Host-next-auth.csrf-token",
+  "next-auth.callback-url",
+  "__Secure-next-auth.callback-url",
+];
 
 export async function createDeckAction(
   _prev: ActionState,
@@ -284,5 +300,46 @@ export async function reviewCardAction(payload: unknown): Promise<ActionState> {
 
   revalidatePath("/dashboard");
   revalidatePath("/stats");
+  return { error: null };
+}
+
+export async function deleteAccountAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const user = await requireUser();
+  const parsed = deleteAccountSchema.safeParse({
+    password: formData.get("password"),
+  });
+
+  if (!parsed.success) {
+    return { error: firstIssue(parsed.error) };
+  }
+
+  const existing = await prisma.user.findUnique({
+    where: { id: user.id },
+    select: { passwordHash: true },
+  });
+
+  if (!existing?.passwordHash) {
+    return { error: "Password is wrong." };
+  }
+
+  const validPassword = await bcrypt.compare(parsed.data.password, existing.passwordHash);
+  if (!validPassword) {
+    return { error: "Password is wrong." };
+  }
+
+  try {
+    await prisma.user.delete({ where: { id: user.id } });
+  } catch {
+    return { error: "Could not delete the account. Try again." };
+  }
+
+  const cookieStore = await cookies();
+  for (const name of authCookieNames) {
+    cookieStore.delete(name);
+  }
+
   return { error: null };
 }

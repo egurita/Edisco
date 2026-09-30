@@ -66,6 +66,16 @@ export function RegisterForm() {
             <Label htmlFor="password">Password</Label>
             <Input id="password" name="password" type="password" minLength={8} required />
           </div>
+          <p className="text-sm text-muted-foreground">
+            Creating an account means you agree to the{" "}
+            <Link className="underline" href="/terms">
+              Terms
+            </Link>{" "}
+            and{" "}
+            <Link className="underline" href="/privacy">
+              Privacy policy
+            </Link>.
+          </p>
           <Button className="w-full" type="submit" disabled={isLoading}>
             {isLoading ? "Creating account..." : "Create account"}
           </Button>

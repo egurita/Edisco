@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { LegalLinks } from "@/components/legal-links";
 import { LoginForm } from "@/components/login-form";
 import { auth } from "@/lib/auth";
 
@@ -19,6 +20,7 @@ export default async function LoginPage() {
           Create account
         </Link>
       </p>
+      <LegalLinks />
     </main>
   );
 }

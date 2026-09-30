@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, LayoutDashboard, Timer } from "lucide-react";
+import { BarChart3, LayoutDashboard, Timer, UserRound } from "lucide-react";
+
+import { LegalLinks } from "@/components/legal-links";
 
 type DeckLink = {
   id: string;
@@ -19,6 +21,7 @@ const links = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/review", label: "Review", icon: Timer },
   { href: "/stats", label: "Stats", icon: BarChart3 },
+  { href: "/account", label: "Account", icon: UserRound },
 ];
 
 function isActive(pathname: string, href: string) {
@@ -80,6 +83,8 @@ export function AppSidebar({ email, decks, onNavigate }: AppSidebarProps) {
           )}
         </div>
       </div>
+
+      <LegalLinks className="mt-6" onNavigate={onNavigate} />
     </div>
   );
 }
