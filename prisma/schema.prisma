@@ -34,12 +34,15 @@ model User {
   image          String?
   emailVerified  DateTime?
   passwordHash   String?
+  isDemo         Boolean   @default(false)
   createdAt      DateTime  @default(now())
 
   decks          Deck[]
   tags           Tag[]
   accounts       Account[]
   sessions       Session[]
+
+  @@index([isDemo, createdAt])
 }
 
 model Deck {

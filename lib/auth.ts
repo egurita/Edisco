@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 
+import { createDemoUser } from "@/lib/demo";
 import { prisma } from "@/lib/prisma";
 
 const providers: NextAuthOptions["providers"] = [
@@ -41,6 +42,19 @@ const providers: NextAuthOptions["providers"] = [
         name: user.name,
         image: user.image,
       };
+    },
+  }),
+  CredentialsProvider({
+    id: "demo",
+    name: "Demo",
+    credentials: {},
+    async authorize() {
+      const user = await createDemoUser();
+      if (!user) {
+        return null;
+      }
+
+      return { id: user.id, email: user.email, name: user.name, image: user.image };
     },
   }),
 ];
